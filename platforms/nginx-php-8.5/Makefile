@@ -1,46 +1,34 @@
 # This Makefile requires GNU Make.
 MAKEFLAGS += --silent
 
-# Settings
+# Linux / macOS / WSL2 codes for rendering colors
+C_BLU := '\033[0;34m'
+C_GRN := '\033[0;32m'
+C_RED := '\033[0;31m'
+C_YEL := '\033[0;33m'
+C_END := '\033[0m'
 
-ifeq ($(strip $(OS)),Windows_NT) # is Windows_NT on XP, 2000, 7, Vista, 10...
-    DETECTED_OS := Windows
-	C_BLU=''
-	C_GRN=''
-	C_RED=''
-	C_YEL=''
-	C_END=''
-else
-    DETECTED_OS := $(shell uname) # same as "uname -s"
-	C_BLU='\033[0;34m'
-	C_GRN='\033[0;32m'
-	C_RED='\033[0;31m'
-	C_YEL='\033[0;33m'
-	C_END='\033[0m'
-endif
+DIR_ROOT=$(patsubst %/,%,$(dir $(realpath $(firstword $(MAKEFILE_LIST)))))
+DIR_BASENAME=$(shell basename $(DIR_ROOT))
 
+# Root environment variables
 include ../../.env
 
-DOCKER_PLTF="NGINX + PHP 8.5"
-DOCKER_LEAD=$(PROJECT_LEAD)
-DOCKER_CNET=$(PROJECT_CNET)
-DOCKER_HOST=$(PROJECT_HOST)
-DOCKER_IMGK=$(APIREST_IMGK)
-DOCKER_CAAS=$(APIREST_CAAS)
-DOCKER_PORT=$(APIREST_PORT)
-DOCKER_BIND=$(APIREST_BIND)
-DOCKER_CPUS=$(APIREST_CPUS)
-DOCKER_MEMO=$(APIREST_MEMO)
-DOCKER_SWAP=$(APIREST_SWAP)
-DOCKER_USER=$(APIREST_USER)
-DOCKER_GROUP=$(APIREST_GROUP)
-
-ROOT_DIR=$(patsubst %/,%,$(dir $(realpath $(firstword $(MAKEFILE_LIST)))))
-DIR_BASENAME=$(shell basename $(ROOT_DIR))
-
-DOCKER_CONTAINER:=$(addsuffix -$(DOCKER_CAAS), $(DOCKER_LEAD))
-DOCKER_COMPOSE_RUN=$(DOCKER_COMPOSE) run -v --rm
-DOCKER_EXEC_SSH=$(DOCKER) exec -it $(DOCKER_CONTAINER) sh
+# Container environment variables
+ENGINE_PLTF := "NGINX + PHP 8.5"
+ENGINE_LEAD := $(SERVICE_LEAD)
+ENGINE_SLUG := $(SERVICE_SLUG)
+ENGINE_CNET := $(SERVICE_CNET)
+ENGINE_HOST := $(SERVICE_HOST)
+ENGINE_IMGK := $(API_IMGK)
+ENGINE_CAAS := $(API_CAAS)
+ENGINE_PORT := $(API_PORT)
+ENGINE_BIND := $(API_BIND)
+ENGINE_CPUS := $(API_CPUS)
+ENGINE_MEMO := $(API_MEMO)
+ENGINE_SWAP := $(API_SWAP)
+ENGINE_USER := $(API_USER)
+ENGINE_GROUP := $(API_GROUP)
 
 # -------------------------------------------------------------------------------------------------
 #  Help
@@ -48,62 +36,59 @@ DOCKER_EXEC_SSH=$(DOCKER) exec -it $(DOCKER_CONTAINER) sh
 .PHONY: help
 
 help: ## shows this Makefile help message
-	echo "Usage: $$ make "${C_GRN}"[target]"${C_END}
-	echo ${C_GRN}"Targets:"${C_END}
+	@echo "Usage: $$ make "${C_GRN}"[target]"${C_END}
+	@echo ${C_GRN}"Targets:"${C_END}
 	awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "$$ make \033[0;33m%-30s\033[0m %s\n", $$1, $$2}' ${MAKEFILE_LIST} | column -t -c 2 -s ':#'
 
 # -------------------------------------------------------------------------------------------------
 #  System
 # -------------------------------------------------------------------------------------------------
-.PHONY: port-check
+.PHONY: hostcheck
 
-port-check: ## shows this project port availability on local machine
-	echo "Checking configuration for "${C_YEL}"$(DOCKER_PLTF)"${C_END}" container:";
-	if [ -z "$($(DOCKER) lsof -i :$(DOCKER_PORT))" ]; then \
-		echo ${C_BLU}"$(DOCKER_PLTF)"${C_END}" > localhost:"${C_GRN}"$(DOCKER_PORT) is free to use."${C_END}; \
-    else \
-		echo ${C_BLU}"$(DOCKER_PLTF)"${C_END}" > localhost:"${C_RED}"$(DOCKER_PORT) is busy. Update ./.env file."${C_END}; \
+hostcheck: ## shows this project port availability on local machine
+	if [ -f ./container/.env ]; then \
+		echo "Checking configuration for "${C_YEL}"$(ENGINE_CAAS)"${C_END}" container:"; \
+		if [ -z "$($(ENGINE_COMMAND) lsof -i :$(ENGINE_PORT))" ]; then \
+			echo ${C_GRN}"$(ENGINE_CAAS)"${C_END}" can be served at 127.0.0.1:"${C_GRN}"$(ENGINE_PORT) (is free to use)."${C_END}; \
+		else \
+			echo ${C_RED}"$(ENGINE_CAAS)"${C_END}" can't be served at 127.0.0.1:"${C_RED}"$(ENGINE_PORT) (is busy)."${C_END}; \
+			echo ${C_YEL}"Update container configuration."${C_END}; \
+		fi \
+	else \
+		echo ${C_RED}"$(SERVICE_NAME) - Platform $(ENGINE_PLTF): Environment file does not exist!"${C_END}; \
+		echo ${C_YEL}"Create it with Makefile recipe or copy the platform's container/.env.example"${C_END}; \
 	fi
 
 # -------------------------------------------------------------------------------------------------
 #  Enviroment
 # -------------------------------------------------------------------------------------------------
-.PHONY: env env-set
+.PHONY: env-set
 
-env: ## checks if docker .env file exists
-	if [ -f ./docker/.env ]; then \
-		echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" - $(DOCKER_PLTF) "${C_YEL}"docker-compose.yml"${C_END}" .env file "${C_GRN}"is set."${C_END}; \
-	else \
-		echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" - $(DOCKER_PLTF) "${C_YEL}"docker-compose.yml"${C_END}" .env file "${C_RED}"is not set."${C_END}" \
-		Create it by executing "${C_YEL}"$$ make env-set"${C_END}; \
-	fi
+env-set: ## sets container .env file
+	@echo "COMPOSE_LEAD=$(ENGINE_LEAD)" > container/.env
+	@echo "COMPOSE_SLUG=$(ENGINE_SLUG)" >> container/.env
+	@echo "COMPOSE_CNET=$(ENGINE_CNET)" >> container/.env
+	@echo "COMPOSE_IMGK=$(ENGINE_IMGK)" >> container/.env
+	@echo "COMPOSE_CAAS=$(ENGINE_CAAS)" >> container/.env
+	@echo "COMPOSE_HOST=$(ENGINE_HOST)" >> container/.env
+	@echo "COMPOSE_PORT=$(ENGINE_PORT)" >> container/.env
+	@echo "COMPOSE_BIND=\"$(ENGINE_BIND)\"" >> container/.env
+	@echo "COMPOSE_CPUS=$(ENGINE_CPUS)" >> container/.env
+	@echo "COMPOSE_MEMO=$(ENGINE_MEMO)" >> container/.env
+	@echo "COMPOSE_SWAP=$(ENGINE_SWAP)" >> container/.env
+	@echo "COMPOSE_USER=$(ENGINE_USER)" >> container/.env
+	@echo "COMPOSE_GROUP=$(ENGINE_GROUP)" >> container/.env
+	chmod +x container/config/ownerships.sh
+	container/config/ownerships.sh $(ENGINE_USER) $(ENGINE_GROUP)
+	@echo ${C_BLU}"$(SERVICE_NAME)"${C_END}" API "${C_YEL}$(ENGINE_PLTF)${C_END}" .env file "${C_GRN}"has been set."${C_END};
+	@echo "Directory..........: "${C_GRN}"platforms/$(DIR_BASENAME)"${C_END}
+	@echo "Container name.....: "${C_GRN}$(ENGINE_CAAS)${C_END}
+	@echo "Container image....: "${C_GRN}$(ENGINE_CAAS):$(ENGINE_IMGK)${C_END}
+	@echo "Max. CPUs..........: "${C_GRN}$(ENGINE_CPUS)${C_END}
+	@echo "Max. memory / Swap.: "${C_GRN}$(ENGINE_MEMO)${C_END}" / "${C_GRN}$(ENGINE_SWAP)${C_END}
+	@echo "Localhost..........: 127.0.0.1:"${C_GRN}"$(ENGINE_PORT)"${C_END};
+	@echo "Hostname...........: $(word 1,$(shell hostname -I)):"${C_GRN}"$(ENGINE_PORT)"${C_END};
 
-env-set: ## sets docker .env file
-ifeq ($(DETECTED_OS), Windows)
-	echo "Recipe do not support for Windows NT at this moment - You have to manually create .env file from ./docker/.env.example";
-else
-	@echo "COMPOSE_LEAD=$(DOCKER_LEAD)" > ./docker/.env
-	@echo "COMPOSE_CNET=$(DOCKER_CNET)" >> ./docker/.env
-	@echo "COMPOSE_IMGK=$(DOCKER_IMGK)" >> ./docker/.env
-	@echo "COMPOSE_NAME=$(DOCKER_CAAS)" >> ./docker/.env
-	@echo "COMPOSE_HOST=$(DOCKER_HOST)" >> ./docker/.env
-	@echo "COMPOSE_PORT=$(DOCKER_PORT)" >> ./docker/.env
-	@echo "COMPOSE_BIND=\"$(DOCKER_BIND)\"" >> ./docker/.env
-	@echo "COMPOSE_CPUS=$(DOCKER_CPUS)" >> ./docker/.env
-	@echo "COMPOSE_MEMO=$(DOCKER_MEMO)" >> ./docker/.env
-	@echo "COMPOSE_SWAP=$(DOCKER_SWAP)" >> ./docker/.env
-	@echo "COMPOSE_USER=$(DOCKER_USER)" >> ./docker/.env
-	@echo "COMPOSE_GROUP=$(DOCKER_GROUP)" >> ./docker/.env
-	chmod +x ./docker/config/ownerships.sh
-	./docker/config/ownerships.sh $(DOCKER_USER) $(DOCKER_GROUP)
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - "${C_YEL}"docker-compose.yml"${C_END}" .env file "${C_GRN}"has been set."${C_END};
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - Container name: "${C_GRN}$(DOCKER_CONTAINER)${C_END}
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - Container image: "${C_GRN}$(DOCKER_CONTAINER):$(DOCKER_IMGK)${C_END}
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - Max. CPUs: "${C_GRN}$(DOCKER_CPUS)${C_END}
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - Max. memory: "${C_GRN}$(DOCKER_MEMO)${C_END}" - Swap: "${C_GRN}$(DOCKER_SWAP)${C_END}
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - Localhost: http://127.0.0.1:"${C_GRN}"$(DOCKER_PORT)"${C_END};
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}" API REST "${C_YEL}$(DOCKER_PLTF)${C_END}" - Hostname: http://$(word 1,$(shell hostname -I)):"${C_GRN}"$(DOCKER_PORT)"${C_END};
-endif
 
 # -------------------------------------------------------------------------------------------------
 #  Container
@@ -111,48 +96,55 @@ endif
 .PHONY: info ssh up build network start stop restart clear destroy dev
 
 info: ## shows container information
-	echo ${C_BLU}"$(PROJECT_NAME)"${C_END}": "${C_GRN}"$(DOCKER_PLTF)"${C_END};
-	printf ${C_YEL}"Container ID.: "${C_END}; $(DOCKER) ps -aqf "name=^$(DOCKER_CONTAINER)$$"; printf "%s";
-	echo ${C_YEL}"Name.........: "${C_END}$(DOCKER_CONTAINER);
-	echo ${C_YEL}"Image........: "${C_END}"$(DOCKER_CONTAINER):$(DOCKER_IMGK)";
-	echo ${C_YEL}"CPUs.........: "${C_END}"$(DOCKER_CPUS)";
-	echo ${C_YEL}"RAM..........: "${C_END}"$(DOCKER_MEMO)";
-	echo ${C_YEL}"SWAP.........: "${C_END}"$(DOCKER_SWAP)";
-	echo ${C_YEL}"Host.........: "${C_END}"$(DOCKER_HOST):$(DOCKER_PORT)";
-	echo ${C_YEL}"Hostname.....: "${C_END}"$(word 1,$(shell hostname -I)):"$(DOCKER_PORT);
-	printf ${C_YEL}"Docker.Host..: "${C_END};$(DOCKER) inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(DOCKER_CONTAINER);
-	printf ${C_YEL}"NetworkID....: "${C_END};$(DOCKER) inspect -f '{{range.NetworkSettings.Networks}}{{.NetworkID}}{{end}}' $(DOCKER_CONTAINER);
+	if [ -f ./container/.env ]; then \
+		echo ${C_YEL}"Project......: "${C_END}"$(SERVICE_NAME)"; \
+		echo ${C_YEL}"Platform.....: "${C_END}"$(ENGINE_PLTF)"; \
+		echo ${C_YEL}"Directory....: "${C_END}"platforms/$(DIR_BASENAME)"; \
+		CID=$$($(ENGINE_COMMAND) ps -aqf "name=^$(ENGINE_CAAS)$$"); echo ${C_YEL}"Container ID.: "${C_END}"$${CID:-null}"; \
+		echo ${C_YEL}"Name.........: "${C_END}"$(ENGINE_CAAS)"; \
+		echo ${C_YEL}"Image........: "${C_END}"$(ENGINE_CAAS):$(ENGINE_IMGK)"; \
+		echo ${C_YEL}"CPUs.........: "${C_END}"$(ENGINE_CPUS)"; \
+		echo ${C_YEL}"RAM..........: "${C_END}"$(ENGINE_MEMO)"; \
+		echo ${C_YEL}"SWAP.........: "${C_END}"$(ENGINE_SWAP)"; \
+		echo ${C_YEL}"Host.........: "${C_END}"$(ENGINE_HOST):$(ENGINE_PORT)"; \
+		echo ${C_YEL}"Hostname.....: "${C_END}"$(word 1,$(shell hostname -I)):"$(ENGINE_PORT); \
+		DIP=$$($(ENGINE_COMMAND) inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(ENGINE_CAAS) 2>/dev/null); echo ${C_YEL}"Docker.Host..: "${C_END}"$${DIP:-null}"; \
+		NID=$$($(ENGINE_COMMAND) inspect -f '{{range.NetworkSettings.Networks}}{{.NetworkID}}{{end}}' $(ENGINE_CAAS) 2>/dev/null); echo ${C_YEL}"NetworkID....: "${C_END}"$${NID:-null}"; \
+	else \
+		echo ${C_RED}"$(SERVICE_NAME) - Platform $(ENGINE_PLTF): Environment file does not exist!"${C_END}; \
+		echo ${C_YEL}"Create it with Makefile recipe or copy the platform's container/.env.example"${C_END}; \
+	fi
 
 ssh: ## enters the container shell
-	$(DOCKER_EXEC_SSH)
+	$(ENGINE_COMMAND) exec -it $(ENGINE_CAAS) bash -l
 
 up: ## starts and recreates containers if compose config or image changed, runnning in detached mode
-	cd docker && $(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.public.yml up -d
+	cd container && $(ENGINE_COMPOSE) -f docker-compose.yml -f docker-compose.public.yml up -d
 
 build: ## builds and ensures changes in the Dockerfile, build steps, or copied-in files are applied. Not --no-recreate
-	cd docker && $(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.public.yml up --build -d
+	cd container && $(ENGINE_COMPOSE) -f docker-compose.yml -f docker-compose.public.yml up --build -d
 
 network: ## starts up into an existing custom network for container-to-container communication, runnning in detached mode
-	cd docker && $(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.network.yml up -d
+	cd container && $(ENGINE_COMPOSE) -f docker-compose.yml -f docker-compose.network.yml up -d
 
 host-gateway: ## starts up for container-to-host communication, runnning in detached mode
-	cd docker && $(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.host-gateway.yml up -d
+	cd container && $(ENGINE_COMPOSE) -f docker-compose.yml -f docker-compose.host-gateway.yml up -d
 
 start: ## starts the container and put on running from latest configuration
-	cd docker && $(DOCKER_COMPOSE) start
+	cd container && $(ENGINE_COMPOSE) start
 
 stop: ## stops the running container but data will not be destroyed
-	cd docker && $(DOCKER_COMPOSE) stop
+	cd container && $(ENGINE_COMPOSE) stop
 
 restart: ## restarts the running container
-	cd docker && $(DOCKER) restart $(DOCKER_CONTAINER)
+	cd container && $(ENGINE_COMMAND) restart $(ENGINE_CAAS)
 
 clear: ## removes container from Docker running containers
-	cd docker && $(DOCKER_COMPOSE) kill || true
-	cd docker && $(DOCKER_COMPOSE) down --volumes --remove-orphans || true
+	cd container && $(ENGINE_COMPOSE) kill || true
+	cd container && $(ENGINE_COMPOSE) down --volumes --remove-orphans || true
 
 destroy: ## delete container image from Docker cache
-	cd docker && $(DOCKER) rmi -f $(DOCKER_CONTAINER):$(DOCKER_IMGK)
+	cd container && $(ENGINE_COMMAND) rmi -f $(ENGINE_CAAS):$(ENGINE_IMGK)
 
 dev: ## sets a development enviroment
 	echo ${C_YEL}"\"dev\" recipe has not usage in this project"${C_END};
@@ -163,10 +155,10 @@ dev: ## sets a development enviroment
 .PHONY: supervisord-conf supervisord-conf-update
 
 supervisord-conf: ## lists supervisord services set on the running container
-	$(DOCKER) exec -i $(DOCKER_CONTAINER) sh -c 'ls -l /etc/supervisor/conf.d/'
+	$(ENGINE_COMMAND) exec -i $(ENGINE_CAAS) sh -c 'ls -l /etc/supervisor/conf.d/'
 
 supervisord-update: ## updates supervisord services without the need of stoping or rebuilding the container
-	$(DOCKER) cp ./docker/config/supervisor/conf.d/. $(DOCKER_CONTAINER):/etc/supervisor/conf.d/
+	$(ENGINE_COMMAND) cp container/config/supervisor/conf.d/. $(ENGINE_CAAS):/etc/supervisor/conf.d/
 	$(MAKE) restart
 
 # -------------------------------------------------------------------------------------------------
@@ -175,16 +167,16 @@ supervisord-update: ## updates supervisord services without the need of stoping 
 .PHONY: nginx-conf nginx-update nginx-default-conf nginx-default-update
 
 nginx-conf: ## shows nginx configuration set on the running container
-	$(DOCKER) exec -i $(DOCKER_CONTAINER) sh -c 'cat /etc/nginx/conf.d/default.conf'
+	$(ENGINE_COMMAND) exec -i $(ENGINE_CAAS) sh -c 'cat /etc/nginx/nginx.conf'
 
 nginx-update: ## updates nginx configuration without the need of stoping or rebuilding the container
-	$(DOCKER) cp ./docker/config/nginx/nginx.conf $(DOCKER_CONTAINER):/etc/nginx/conf.d/default.conf
+	$(ENGINE_COMMAND) cp container/config/nginx/nginx.conf $(ENGINE_CAAS):/etc/nginx/nginx.conf
 
 nginx-default-conf: ## shows nginx default server block set on the running container
-	$(DOCKER) exec -i $(DOCKER_CONTAINER) sh -c 'cat /etc/nginx/conf.d/default.conf'
+	$(ENGINE_COMMAND) exec -i $(ENGINE_CAAS) sh -c 'cat /etc/nginx/conf.d/default.conf'
 
 nginx-default-update: ## updates nginx default server block without the need of stoping or rebuilding the container
-	$(DOCKER) cp ./docker/config/nginx/conf.d/default.conf $(DOCKER_CONTAINER):/etc/nginx/conf.d/default.conf
+	$(ENGINE_COMMAND) cp container/config/nginx/conf.d/default.conf $(ENGINE_CAAS):/etc/nginx/conf.d/default.conf
 
 # -------------------------------------------------------------------------------------------------
 #  PHP settings management
@@ -193,13 +185,13 @@ nginx-default-update: ## updates nginx default server block without the need of 
 .PHONY: php-conf php-fpm-conf
 
 php-conf: ## shows php configuration set on the running container
-	$(DOCKER) exec -i $(DOCKER_CONTAINER) sh -c 'cat /etc/php85/conf.d/custom.ini'
+	$(ENGINE_COMMAND) exec -i $(ENGINE_CAAS) sh -c 'cat /etc/php83/conf.d/custom.ini'
 
 php-conf-update: ## updates php configuration without the need of stoping or rebuilding the container
-	$(DOCKER) cp ./docker/config/php/php.ini $(DOCKER_CONTAINER):/etc/php85/conf.d/custom.ini
+	$(ENGINE_COMMAND) cp container/config/php/php.ini $(ENGINE_CAAS):/etc/php83/conf.d/custom.ini
 
 php-fpm-conf: ## shows PHP-FPM configuration set on the running container
-	$(DOCKER) exec -i $(DOCKER_CONTAINER) sh -c 'cat /etc/php85/php-fpm.d/www.conf'
+	$(ENGINE_COMMAND) exec -i $(ENGINE_CAAS) sh -c 'cat /etc/php83/php-fpm.d/www.conf'
 
 php-fpm-update: ## updates PHP-FPM configuration without the need of stoping or rebuilding the container
-	$(DOCKER) cp ./docker/config/php/fpm-pool.conf $(DOCKER_CONTAINER):/etc/php85/php-fpm.d/www.conf
+	$(ENGINE_COMMAND) cp container/config/php/fpm-pool.conf $(ENGINE_CAAS):/etc/php83/php-fpm.d/www.conf

@@ -1,27 +1,19 @@
 # This Makefile requires GNU Make.
 MAKEFLAGS += --silent
 
-# Settings
-ifeq ($(strip $(OS)),Windows_NT) # is Windows_NT on XP, 2000, 7, Vista, 10...
-    DETECTED_OS := Windows
-	C_BLU=''
-	C_GRN=''
-	C_RED=''
-	C_YEL=''
-	C_END=''
-else
-    DETECTED_OS := $(shell uname) # same as "uname -s"
-	C_BLU='\033[0;34m'
-	C_GRN='\033[0;32m'
-	C_RED='\033[0;31m'
-	C_YEL='\033[0;33m'
-	C_END='\033[0m'
-endif
+# Linux / macOS / WSL2 codes for rendering colors
+C_BLU := '\033[0;34m'
+C_GRN := '\033[0;32m'
+C_RED := '\033[0;31m'
+C_YEL := '\033[0;33m'
+C_END := '\033[0m'
 
+# Environment constants
 include .env
 
-ROOT_DIR=$(patsubst %/,%,$(dir $(realpath $(firstword $(MAKEFILE_LIST)))))
-DIR_BASENAME=$(shell basename $(ROOT_DIR))
+# Helpers
+DIR_ROOT=$(patsubst %/,%,$(dir $(realpath $(firstword $(MAKEFILE_LIST)))))
+DIR_BASENAME=$(shell basename $(DIR_ROOT))
 
 # -------------------------------------------------------------------------------------------------
 #  Help
@@ -29,9 +21,9 @@ DIR_BASENAME=$(shell basename $(ROOT_DIR))
 .PHONY: help
 
 help: ## shows this Makefile help message
-	echo "Usage: $$ make "${C_GRN}"[target]"${C_END}
-	echo ${C_GRN}"Targets:"${C_END}
-	awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "$$ make \033[0;33m%-30s\033[0m %s\n", $$1, $$2}' ${MAKEFILE_LIST} | column -t -c 2 -s ':#'
+	@echo "Usage: $$ make "${C_GRN}"[target]"${C_END}
+	@echo ${C_GRN}"Targets:"${C_END}
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "$$ make \033[0;33m%-30s\033[0m %s\n", $$1, $$2}' ${MAKEFILE_LIST} | column -t -c 2 -s ':#'
 
 # -------------------------------------------------------------------------------------------------
 #  System
@@ -40,105 +32,172 @@ help: ## shows this Makefile help message
 
 local_ip ?= $(word 1,$(shell hostname -I))
 local-info: ## shows local machine ip and container ports set
-	echo ${C_BLU}"Local IP / Hostname:"${C_END} ${C_YEL}"$(local_ip)"${C_END}
+	@echo ${C_BLU}"Local Hostname:"${C_END} ${C_YEL}"$(local_ip)"${C_END}
 
 user ?= ${USER}
 group ?= root
 local-ownership: ## shows local ownership
-	echo $(user):$(group)
+	@echo $(user):$(group)
 
 local-ownership-set: ## sets recursively local root directory ownership
-	$(SUDO) chown -R ${user}:${group} $(ROOT_DIR)/
+	$(SUDO) chown -R ${user}:${group} $(DIR_ROOT)/
 
 # -------------------------------------------------------------------------------------------------
 #  Networking
 # -------------------------------------------------------------------------------------------------
-.PHONY: network-exists network-create network-info network-destroy
+.PHONY: networks-list network-create network-info network-destroy
 
-network-exists: ## lists all local networks
-	$(DOCKER) network ls
+networks-list: ## lists all local networks
+	$(ENGINE) network ls
 
-network-create: ## creates network
-	$(DOCKER) network create --driver bridge $(PROJECT_LEAD)-$(PROJECT_CNET)
+network-create: ## creates a network
+	$(ENGINE) network create --driver bridge $(SERVICE_LEAD)-$(SERVICE_CNET)
 
 network-info: ## shows network information
-	$(DOCKER) network inspect $(PROJECT_LEAD)-$(PROJECT_CNET) --format '{{json .Containers}}'
+	$(ENGINE) network inspect $(SERVICE_LEAD)-$(SERVICE_CNET) --format '{{json .Containers}}'
 
 network-destroy: ## destroys network
-	$(DOCKER) network rm $(PROJECT_LEAD)-$(PROJECT_CNET)
+	$(ENGINE) network rm $(SERVICE_LEAD)-$(SERVICE_CNET)
+
+# -------------------------------------------------------------------------------------------------
+#  Frontend Application Service
+# -------------------------------------------------------------------------------------------------
+.PHONY: web-hostcheck web-info web-set web-create web-network web-ssh web-start web-stop web-destroy
+
+web-hostcheck: ## shows this project ports availability on local machine for the container
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) hostcheck
+
+web-info: ## shows the container relevant information
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) info
+
+web-set: ## sets the enviroment file to build the container
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) env-set
+
+web-build: ## builds and ensures changes in the file, build steps, or copied-in files are applied
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) build
+
+web-create: ## starts up or creates the container for running in detached mode
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) up
+
+web-network: ## starts up into an existing custom network for container-to-container communication, runnning in detached mode
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) clear network
+
+web-host-gateway: ## starts up for container-to-host communication, runnning in detached mode
+	$(MAKE) web-stop
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) clear host-gateway
+
+web-ssh: ## enters the container shell
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) ssh
+
+web-start: ## starts the container running
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) start
+
+web-stop: ## stops the container but its assets will not be destroyed
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) stop
+
+web-restart: ## restarts the running container
+	cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) restart
+
+web-down: ## stops and removes the container, network and volume established
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(WEBAPP_PLTF)"${C_END}" container with its network and volume."${C_END};
+	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+        echo ${C_GRN}"O.K.! $(WEBAPP_CAAS) container continues with its latest status."${C_END}; \
+    else \
+		cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) clear; \
+		echo ${C_GRN}"O.K.! $(WEBAPP_CAAS) container has been down and cleared."${C_END}; \
+	fi
+
+web-destroy: ## destroys completely the container with its data
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to remove the "${C_BLU}"$(WEBAPP_PLTF)"${C_END}" container and delete its image resource."${C_END};
+	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+        @echo ${C_GRN}"O.K.! $(WEBAPP_CAAS) container continues with its latest status."${C_END}; \
+    else \
+		cd ./platforms/$(WEBAPP_PLTF) && $(MAKE) clear destroy; \
+		echo ${C_GRN}"O.K.! $(WEBAPP_CAAS) container has been down and cleared."${C_END}; \
+		echo -n ${C_YEL}"Do you want to clear $(ENGINE) cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+			echo ${C_YEL}"The following command is delegated to be executed by user:"${C_END}; \
+			echo "$$ $(ENGINE_COMMAND) system prune"; \
+		else \
+			$(ENGINE_COMMAND) system prune -f; \
+			echo ${C_GRN}"O.K.! $(ENGINE) cache has been cleared up."${C_END}; \
+		fi \
+	fi
 
 # -------------------------------------------------------------------------------------------------
 #  Backend API Service
 # -------------------------------------------------------------------------------------------------
-.PHONY: apirest-hostcheck apirest-info apirest-set apirest-create apirest-network apirest-ssh apirest-start apirest-stop apirest-down apirest-destroy
+.PHONY: api-hostcheck api-info api-set api-create api-network api-ssh api-start api-stop api-destroy
 
-apirest-hostcheck: ## shows this project ports availability on local machine for apirest container
-	cd platforms/$(APIREST_PLTF) && $(MAKE) port-check
+api-hostcheck: ## shows this project ports availability on local machine for apirest container
+	cd ./platforms/$(API_PLTF) && $(MAKE) hostcheck
 
-apirest-info: ## shows the apirest docker related information
-	cd platforms/$(APIREST_PLTF) && $(MAKE) info
+api-info: ## shows the container relevant information
+	cd ./platforms/$(API_PLTF) && $(MAKE) info
 
-apirest-set: ## sets the apirest enviroment file to build the container
-	cd platforms/$(APIREST_PLTF) && $(MAKE) env-set
+api-set: ## sets the enviroment file to build the container
+	cd ./platforms/$(API_PLTF) && $(MAKE) env-set
 
-apirest-build: ## builds and ensures changes in the Dockerfile, build steps, or copied-in files are applied
-	cd platforms/$(APIREST_PLTF) && $(MAKE) build
+api-build: ## builds and ensures changes in the file, build steps, or copied-in files are applied
+	cd ./platforms/$(API_PLTF) && $(MAKE) build
 
-apirest-create: ## starts up or creates the container for running in detached mode
-	cd platforms/$(APIREST_PLTF) && $(MAKE) up
+api-create: ## starts up or creates the container for running in detached mode
+	cd ./platforms/$(API_PLTF) && $(MAKE) up
 
-apirest-network: ## starts up into an existing custom network for container-to-container communication, runnning in detached mode
-	cd platforms/$(APIREST_PLTF) && $(MAKE) clear network
+api-network: ## starts up into an existing custom network for container-to-container communication, runnning in detached mode
+	cd ./platforms/$(API_PLTF) && $(MAKE) clear network
 
-apirest-host-gateway: ## starts up for container-to-host communication, runnning in detached mode
-	$(MAKE) apirest-stop
-	cd platforms/$(APIREST_PLTF) && $(MAKE) clear host-gateway
+api-host-gateway: ## starts up for container-to-host communication, runnning in detached mode
+	$(MAKE) api-stop
+	cd ./platforms/$(API_PLTF) && $(MAKE) clear host-gateway
 
-apirest-ssh: ## enters the apirest container shell
-	cd platforms/$(APIREST_PLTF) && $(MAKE) ssh
+api-ssh: ## enters the apirest container shell
+	cd ./platforms/$(API_PLTF) && $(MAKE) ssh
 
-apirest-start: ## starts the apirest container running
-	cd platforms/$(APIREST_PLTF) && $(MAKE) start
+api-start: ## starts the apirest container running
+	cd ./platforms/$(API_PLTF) && $(MAKE) start
 
-apirest-stop: ## stops the apirest container but its assets will not be destroyed
-	cd platforms/$(APIREST_PLTF) && $(MAKE) stop
+api-stop: ## stops the apirest container but its assets will not be destroyed
+	cd ./platforms/$(API_PLTF) && $(MAKE) stop
 
-apirest-restart: ## restarts the running apirest container
-	cd platforms/$(APIREST_PLTF) && $(MAKE) restart
+api-restart: ## restarts the running apirest container
+	cd ./platforms/$(API_PLTF) && $(MAKE) restart
 
-apirest-down: ## stops and removes the container, network and volume established
-	echo ${C_RED}"Attention!"${C_END};
-	echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(APIREST_PLTF)"${C_END}" container with its network and volume."${C_END};
+api-down: ## stops and removes the container, network and volume established
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(API_PLTF)"${C_END}" container with its network and volume."${C_END};
 	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
-        echo ${C_GRN}"O.K.! container continues with its latest status."${C_END}; \
+        echo ${C_GRN}"O.K.! $(API_CAAS) container continues with its latest status."${C_END}; \
     else \
-		cd platforms/$(APIREST_PLTF) && $(MAKE) clear; \
-		echo ${C_GRN}"O.K.! $(APIREST_PLTF) has been cleared down."${C_END}; \
+		cd ./platforms/$(API_PLTF) && $(MAKE) clear; \
+		echo ${C_GRN}"O.K.! $(API_CAAS) container has been down and cleared."${C_END}; \
 	fi
 
-apirest-destroy: ## destroys completely the apirest container and its image
-	echo ${C_RED}"Attention!"${C_END};
-	echo ${C_YEL}"You're about to remove the "${C_BLU}"$(APIREST_PLTF)"${C_END}" container and delete its image resource."${C_END};
+api-destroy: ## destroys completely the container with its data
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to remove the "${C_BLU}"$(API_PLTF)"${C_END}" container and delete its image resource."${C_END};
 	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
-        echo ${C_GRN}"O.K.! container continues with its latest status."${C_END}; \
+        echo ${C_GRN}"O.K.! $(API_CAAS) container continues with its latest status."${C_END}; \
     else \
-		cd platforms/$(APIREST_PLTF) && $(MAKE) clear destroy; \
-		echo -n ${C_GRN}"Do you want to clear DOCKER cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+		cd ./platforms/$(API_PLTF) && $(MAKE) clear destroy; \
+		echo ${C_GRN}"O.K.! $(API_CAAS) container has been down and cleared."${C_END}; \
+		echo -n ${C_YEL}"Do you want to clear $(ENGINE) cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
 			echo ${C_YEL}"The following command is delegated to be executed by user:"${C_END}; \
-			echo "$$ $(DOCKER) system prune"; \
+			echo "$$ $(ENGINE_COMMAND) system prune"; \
 		else \
-			$(DOCKER) system prune -f; \
-			echo ${C_GRN}"O.K.! DOCKER cache has been cleared up."${C_END}; \
+			$(ENGINE_COMMAND) system prune -f; \
+			echo ${C_GRN}"O.K.! $(ENGINE) cache has been cleared up."${C_END}; \
 		fi \
 	fi
 
 # -------------------------------------------------------------------------------------------------
 #  Mongo DB & Client
 # -------------------------------------------------------------------------------------------------
-.PHONY: mongo-host-check mongo-set
+.PHONY: mongo-hostcheck mongo-set
 
-mongo-host-check: ## shows container service requirements status on local machine
-	cd platforms/$(MONGODB_PLTF) && $(MAKE) ports-check
+mongo-hostcheck: ## shows container service requirements status on local machine
+	cd platforms/$(MONGODB_PLTF) && $(MAKE) hostcheck
 
 mongo-set: ## sets the database and client enviroment file to build both container
 	cd platforms/$(MONGODB_PLTF) && $(MAKE) env-set
@@ -321,122 +380,183 @@ redis-destroy: ## destroys completly the database container with its data
 # -------------------------------------------------------------------------------------------------
 #  Mailer Service
 # -------------------------------------------------------------------------------------------------
-.PHONY: mailer-hostcheck mailer-info mailer-set mailer-create mailer-network mailer-ssh mailer-start mailer-stop mailer-down mailer-destroy
+.PHONY: mailer-hostcheck mailer-info mailer-set mailer-create mailer-network mailer-ssh mailer-start mailer-stop mailer-destroy
 
 mailer-hostcheck: ## shows this project ports availability on local machine for mailer container
-	cd platforms/$(MAILER_PLTF) && $(MAKE) port-check
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) hostcheck
 
-mailer-info: ## shows the mailer docker related information
-	cd platforms/$(MAILER_PLTF) && $(MAKE) info
+mailer-info: ## shows the container relevant information
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) info
 
-mailer-set: ## sets the mailer enviroment file to build the container
-	cd platforms/$(MAILER_PLTF) && $(MAKE) env-set
+mailer-set: ## sets the enviroment file to build the container
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) env-set
 
-mailer-build: ## builds mailer and ensures changes in the Dockerfile, build steps, or copied-in files are applied
-	cd platforms/$(MAILER_PLTF) && $(MAKE) build
+mailer-build: ## builds mailer and ensures changes in the file, build steps, or copied-in files are applied
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) build
 
 mailer-create: ## starts up mailer or creates the container for running in detached mode
-	cd platforms/$(MAILER_PLTF) && $(MAKE) up
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) up
 
 mailer-network: ## starts up mailer into an existing custom network for container-to-container communication, runnning in detached mode
-	cd platforms/$(MAILER_PLTF) && $(MAKE) clear network
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) clear network
 
 mailer-ssh: ## enters the mailer container shell
-	cd platforms/$(MAILER_PLTF) && $(MAKE) ssh
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) ssh
 
 mailer-start: ## starts the mailer container running
-	cd platforms/$(MAILER_PLTF) && $(MAKE) start
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) start
 
 mailer-stop: ## stops the mailer container but its assets will not be destroyed
-	cd platforms/$(MAILER_PLTF) && $(MAKE) stop
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) stop
 
 mailer-restart: ## restarts the running mailer container
-	cd platforms/$(MAILER_PLTF) && $(MAKE) restart
+	cd ./platforms/$(MAILER_PLTF) && $(MAKE) restart
 
 mailer-down: ## stops and removes the container, network and volume established
-	echo ${C_RED}"Attention!"${C_END};
-	echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(MAILER_PLTF)"${C_END}" container with its network and volume."${C_END};
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(MAILER_PLTF)"${C_END}" container with its network and volume."${C_END};
 	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
-        echo ${C_GRN}"K.O.! container continues with its latest status."${C_END}; \
+        echo ${C_GRN}"K.O.! $(MAILER_CAAS) container continues with its latest status."${C_END}; \
     else \
-		cd platforms/$(MAILER_PLTF) && $(MAKE) clear; \
-		echo ${C_GRN}"O.K.! $(MAILER_PLTF) has been cleared down."${C_END}; \
+		cd ./platforms/$(MAILER_PLTF) && $(MAKE) clear; \
+		echo ${C_GRN}"O.K.! $(MAILER_CAAS) container has been down and cleared."${C_END}; \
 	fi
 
-mailer-destroy: ## destroys completly the mailer container
-	echo ${C_RED}"Attention!"${C_END};
-	echo ${C_YEL}"You're about to remove the "${C_BLU}"$(MAILER_PLTF)"${C_END}" container and delete its image resource."${C_END};
+mailer-destroy: ## destroys completely the container with its data
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to remove the "${C_BLU}"$(MAILER_PLTF)"${C_END}" container and delete its image resource."${C_END};
 	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
-        echo ${C_GRN}"O.K.! container continues with its latest status."${C_END}; \
+        echo ${C_GRN}"O.K.! $(MAILER_CAAS) container continues with its latest status."${C_END}; \
     else \
-		cd platforms/$(MAILER_PLTF) && $(MAKE) clear destroy; \
-		echo -n ${C_GRN}"Do you want to clear DOCKER cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+		cd ./platforms/$(MAILER_PLTF) && $(MAKE) clear destroy; \
+		echo ${C_GRN}"O.K.! $(MAILER_CAAS) container has been down and cleared."${C_END}; \
+		echo -n ${C_YEL}"Do you want to clear $(ENGINE) cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
 			echo ${C_YEL}"The following command is delegated to be executed by user:"${C_END}; \
-			echo "$$ $(DOCKER) system prune"; \
+			echo "$$ $(ENGINE_COMMAND) system prune"; \
 		else \
-			$(DOCKER) system prune -f; \
-			echo ${C_GRN}"O.K.! DOCKER cache has been cleared up."${C_END}; \
+			$(ENGINE_COMMAND) system prune -f; \
+			echo ${C_GRN}"O.K.! $(ENGINE) cache has been cleared up."${C_END}; \
 		fi \
 	fi
 
 # -------------------------------------------------------------------------------------------------
 #  Broker Service
 # -------------------------------------------------------------------------------------------------
-.PHONY: broker-hostcheck broker-info broker-set broker-create broker-network broker-ssh broker-start broker-stop broker-down broker-destroy
+.PHONY: broker-hostcheck broker-info broker-set broker-create broker-network broker-ssh broker-start broker-stop broker-destroy
 
-broker-hostcheck: ## shows this project ports availability on local machine for broker container
-	cd platforms/$(BROKER_PLTF) && $(MAKE) port-check
+broker-hostcheck: ## shows this project ports availability on local machine for container
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) hostcheck
 
-broker-info: ## shows the broker docker related information
-	cd platforms/$(BROKER_PLTF) && $(MAKE) info
+broker-info: ## shows the container relevant information
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) info
 
-broker-set: ## sets the broker enviroment file to build the container
-	cd platforms/$(BROKER_PLTF) && $(MAKE) env-set
+broker-set: ## sets the enviroment file to build the container
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) env-set
 
-broker-build: ## builds broker and ensures changes in the Dockerfile, build steps, or copied-in files are applied
-	cd platforms/$(BROKER_PLTF) && $(MAKE) build
+broker-build: ## builds and ensures changes in the file, build steps, or copied-in files are applied
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) build
 
-broker-create: ## starts up broker or creates the container for running in detached mode
-	cd platforms/$(BROKER_PLTF) && $(MAKE) up
+broker-create: ## starts up or creates the container for running in detached mode
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) up
 
-broker-network: ## starts up broker into an existing custom network for container-to-container communication, runnning in detached mode
-	cd platforms/$(BROKER_PLTF) && $(MAKE) clear network
+broker-network: ## starts up into an existing custom network for container-to-container communication, runnning in detached mode
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) clear network
 
-broker-ssh: ## enters the broker container shell
-	cd platforms/$(BROKER_PLTF) && $(MAKE) ssh
+broker-ssh: ## enters the container shell
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) ssh
 
-broker-start: ## starts the broker container running
-	cd platforms/$(BROKER_PLTF) && $(MAKE) start
+broker-start: ## starts the container running
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) start
 
-broker-stop: ## stops the broker container but its assets will not be destroyed
-	cd platforms/$(BROKER_PLTF) && $(MAKE) stop
+broker-stop: ## stops the container but its assets will not be destroyed
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) stop
 
-broker-restart: ## restarts the running broker container
-	cd platforms/$(BROKER_PLTF) && $(MAKE) restart
+broker-restart: ## restarts the running container
+	cd ./platforms/$(BROKER_PLTF) && $(MAKE) restart
 
 broker-down: ## stops and removes the container, network and volume established
-	echo ${C_RED}"Attention!"${C_END};
-	echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(BROKER_PLTF)"${C_END}" container with its network and volume."${C_END};
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(BROKER_PLTF)"${C_END}" container with its network and volume."${C_END};
 	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
-        echo ${C_GRN}"O.K.! container continues with its latest status."${C_END}; \
+        echo ${C_GRN}"O.K.! $(BROKER_CAAS) container continues with its latest status."${C_END}; \
     else \
-		cd platforms/$(BROKER_PLTF) && $(MAKE) clear; \
-		echo ${C_GRN}"O.K.! $(BROKER_PLTF) has been cleared down."${C_END}; \
+		cd ./platforms/$(BROKER_PLTF) && $(MAKE) clear; \
+		echo ${C_GRN}"O.K.! $(BROKER_CAAS) container has been down and cleared."${C_END}; \
 	fi
 
-broker-destroy: ## destroys completly the broker container
-	echo ${C_RED}"Attention!"${C_END};
-	echo ${C_YEL}"You're about to remove the "${C_BLU}"$(BROKER_PLTF)"${C_END}" container and delete its image resource."${C_END};
+broker-destroy: ## destroys completely the container with its data
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to remove the "${C_BLU}"$(BROKER_PLTF)"${C_END}" container and delete its image resource."${C_END};
 	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
-        echo ${C_GRN}"K.O.! container has been stopped but not destroyed."${C_END}; \
+        echo ${C_GRN}"K.O.! $(BROKER_CAAS) container has been stopped but not destroyed."${C_END}; \
     else \
-		cd platforms/$(BROKER_PLTF) && $(MAKE) clear destroy; \
-		echo -n ${C_GRN}"Do you want to clear DOCKER cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+		cd ./platforms/$(BROKER_PLTF) && $(MAKE) clear destroy; \
+		echo ${C_GRN}"O.K.! $(BROKER_CAAS) container continues with its latest status."${C_END}; \
+		echo -n ${C_YEL}"Do you want to clear $(ENGINE) cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
 			echo ${C_YEL}"The following command is delegated to be executed by user:"${C_END}; \
-			echo "$$ $(DOCKER) system prune"; \
+			echo "$$ $(ENGINE_COMMAND) system prune"; \
 		else \
-			$(DOCKER) system prune -f; \
-			echo ${C_GRN}"O.K.! DOCKER cache has been cleared up."${C_END}; \
+			$(ENGINE_COMMAND) system prune -f; \
+			echo ${C_GRN}"O.K.! $(ENGINE) cache has been cleared up."${C_END}; \
+		fi \
+	fi
+
+# -------------------------------------------------------------------------------------------------
+#  AI Agent Service
+# -------------------------------------------------------------------------------------------------
+.PHONY: agent-hostcheck agent-info agent-set agent-create agent-network agent-ssh agent-start agent-stop agent-destroy
+
+agent-hostcheck: ## shows this project ports availability on local machine for api agent container
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) port-check
+
+agent-info: ## shows the api agent ENGINE related information
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) info
+
+agent-set: ## sets the api agent enviroment file to build the container
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) env-set
+
+agent-build: ## builds and ensures changes in the ENGINEfile, build steps, or copied-in files are applied
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) build
+
+agent-create: ## starts up or creates the container for running in detached mode
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) up
+
+agent-ssh: ## enters the api agent container shell
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) ssh
+
+agent-start: ## starts the api agent container running
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) start
+
+agent-stop: ## stops the api agent container but its assets will not be destroyed
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) stop
+
+agent-restart: ## restarts the running api agent container
+	cd ./platforms/$(AGENT_PLTF) && $(MAKE) restart
+
+agent-down: ## stops and removes the container, network and volume established
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to stop and remove the "${C_BLU}"$(AGENT_PLTF)"${C_END}" container with its network and volume."${C_END};
+	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+        echo ${C_GRN}"K.O.! $(AGENT_CAAS) container continues with its latest status."${C_END}; \
+    else \
+		cd ./platforms/$(AGENT_PLTF) && $(MAKE) clear; \
+		echo ${C_GRN}"O.K.! $(AGENT_CAAS) container has been down and cleared."${C_END}; \
+	fi
+
+agent-destroy: ## destroys completely the container with its data
+	@echo ${C_RED}"Attention!"${C_END};
+	@echo ${C_YEL}"You're about to remove the "${C_BLU}"$(AGENT_PLTF)"${C_END}" container and delete its image resource."${C_END};
+	@echo -n ${C_RED}"Are you sure to proceed? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+        echo ${C_GRN}"O.K.! $(AGENT_CAAS) container continues with its latest status."${C_END}; \
+    else \
+		cd ./platforms/$(AGENT_PLTF) && $(MAKE) clear destroy; \
+		echo ${C_GRN}"O.K.! $(AGENT_CAAS) container has been down and cleared."${C_END}; \
+		echo -n ${C_YEL}"Do you want to clear $(ENGINE) cache? "${C_END}"[y/n]: " && read response && if [ $${response:-'n'} != 'y' ]; then \
+			echo ${C_YEL}"The following command is delegated to be executed by user:"${C_END}; \
+			echo "$$ $(ENGINE_COMMAND) system prune"; \
+		else \
+			$(ENGINE_COMMAND) system prune -f; \
+			echo ${C_GRN}"O.K.! $(ENGINE) cache has been cleared up."${C_END}; \
 		fi \
 	fi
 
@@ -445,17 +565,20 @@ broker-destroy: ## destroys completly the broker container
 # -------------------------------------------------------------------------------------------------
 .PHONY: repo-flush repo-commit
 
-repo-flush: ## echoes clearing commands for git repository cache on local IDE and sub-repository tracking remove
-	echo ${C_YEL}"Clear repository for untracked files:"${C_END}
-	echo ${C_YEL}"$$"${C_END}" git rm -rf --cached .; git add .; git commit -m \"maint: cache cleared for untracked files\""
-	echo ""
-	echo ${C_YEL}"Detach REST/GRPC API repository from platforms repository:"${C_END}
-	echo ${C_YEL}"$$"${C_END}" git rm -r --cached -- \"api-rest/*\" \":(exclude)api-rest/.gitkeep\""
+bounded_directory := $(strip $(API_BIND))
+display_directory := $(subst ../../../,,$(bounded_directory))
+repo-detach: ## echoes detaching command for sub-repository directory to be not tracked by git
+	@echo ${C_YEL}"Detach sub-repository directory content from platforms repository command example:"${C_END}
+	@echo ${C_YEL}"$$"${C_END}" git rm -r --cached -- \"$(display_directory)/*\" \":(exclude)$(display_directory)/.gitkeep\""
 
-repo-commit: ## echoes common git commands
-	echo ${C_YEL}"Common commiting commands:"${C_END}
-	echo ${C_YEL}"$$"${C_END}" git add . && git commit -m \"feat: ... \""
-	echo ""
-	echo ${C_YEL}"For fixing pushed commit comment:"${C_END}
-	echo ${C_YEL}"$$"${C_END}" git commit --amend"
-	echo ${C_YEL}"$$"${C_END}" git push --force origin [branch]"
+repo-flush: ## echoes clearing commands for git repository cache on local IDE
+	@echo ${C_YEL}"Clear repository cache from untracked files:"${C_END}
+	@echo ${C_YEL}"$$"${C_END}" git rm -rf --cached .; git add .; git commit -m \"maint: cache cleared for untracked files\""
+
+repo-commits: ## echoes common git commands
+	@echo ${C_YEL}"For comment fixing over already pushed commit:"${C_END}
+	@echo ${C_YEL}"$$"${C_END}" git commit --amend"
+	@echo ${C_YEL}"$$"${C_END}" git push --force origin [branch]"
+	@echo ""
+	@echo ${C_YEL}"Common commands for creating commits:"${C_END}
+	@echo ${C_YEL}"$$"${C_END}" git add . && git commit -m \"feat: ... \""

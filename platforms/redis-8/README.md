@@ -58,35 +58,37 @@ Docs:
 
 There is a dedicated GNU Make file and the main Docker directory with the required scripts to build the required platform configuration.
 
-This service platform is designed to be managed by a parent `./../../.env` but, as it feeds `./docker/.env` through GNU Make, it can be edited manually.
+This service platform is designed to be managed by a parent `./../../.env` but, as it feeds `./container/.env` through GNU Make, it can be edited manually.
 
-If no GNU Make is in used, create a copy from the example `./docker/.env.example` into `./docker/.env`.
+If no GNU Make is in used, create a copy from the example `./container/.env.example` into `./container/.env`.
 
-The service container can be easily manage by the `./docker/docker-compose.yml`.
+The service container can be easily manage by the `./container/docker-compose.yml`.
 
-Require environment variables at `./docker/.env` *(all are customizable)*:
+Require environment variables at `./container/.env` *(all are customizable)*:
 ```bash
-COMPOSE_PROJECT_LEAD="myproj"                           # <- lead abbreviation or acronym as part of related containers naming rule -------------------------> #
-COMPOSE_PROJECT_CNET="mp-dev"                           # <- useful for networking to connect between containers --------------------------------------------> #
-COMPOSE_PROJECT_IMGK="alpine-3.22-redis-8"              # <- container name to build the service - it is important to set the environment in this variable --> #
-COMPOSE_PROJECT_HOST="127.0.0.1"                        # <- machine hostname referrer - not necessary for this project -------------------------------------> #
-COMPOSE_PROJECT_BIND="../redis-data"                    # <- platform broker data storage in local ----------------------------------------------------------> #
-COMPOSE_PROJECT_NAME="mp-redis-dev"                     # <- container name to build the service - it is important to set the environment in this variable --> #
-COMPOSE_PROJECT_CPUS="2.00"                             # <- container's maximum CPUs usage to apply by docker-compose - leave it empty for full usage ------> #
-COMPOSE_PROJECT_MEM="128M"                              # <- container's maximum RAM usage to apply by docker-compose ---------------------------------------> #
-COMPOSE_PROJECT_SWAP="256M"                             # <- container's RAM swap space in storage executed by automation command ---------------------------> #
-COMPOSE_PROJECT_PORT=7710                               # <- local machine port opened for container service ------------------------------------------------> #
-REDIS_ROOT_USER="rootuser"                              # <- database root user -----------------------------------------------------------------------------> #
-REDIS_ROOT_PASSWORD="rootpass"                          # <- database root password -------------------------------------------------------------------------> #
-REDIS_APP_USER="devuser"                                # <- database user ----------------------------------------------------------------------------------> #
-REDIS_APP_PASSWORD="devpass"                            # <- database password ------------------------------------------------------------------------------> #
+COMPOSE_LEAD=myproj                                 # <- lead abbreviation or acronym as part of related containers naming rule -------------------------> #
+COMPOSE_SLUG=dev                                    # <- instance/branch identifier (e.g., dev_a, dev_b) as part of the related containers naming rule --> #
+COMPOSE_CNET=$(COMPOSE_LEAD)-net-$(COMPOSE_SLUG)    # <- useful for networking to connect between containers --------------------------------------------> #
+COMPOSE_IMGK=alpine-3.23-redis-8                    # <- image source from dockerhub to build the container ---------------------------------------------> #
+COMPOSE_CAAS=$(COMPOSE_LEAD)-redis-$(COMPOSE_SLUG)  # <- container name to build the service - it is important to set the environment in this variable --> #
+COMPOSE_HOST=127.0.0.1                              # <- machine hostname referrer - not necessary for this project -------------------------------------> #
+COMPOSE_DATA="./data"                               # <- platform data storage in local -----------------------------------------------------------------> #
+COMPOSE_LOGS="./logs"                               # <- platform logs storage in local -----------------------------------------------------------------> #
+COMPOSE_CPUS=2.00                                   # <- container's maximum CPUs usage to apply by docker-compose - leave it empty for full usage ------> #
+COMPOSE_MEMO=128M                                   # <- container's maximum RAM usage to apply by docker-compose ---------------------------------------> #
+COMPOSE_SWAP=256M                                   # <- container's RAM swap space in storage executed by automation command ---------------------------> #
+COMPOSE_PORT=7710                                   # <- local machine port opened for container service ------------------------------------------------> #
+REDIS_ROOT_USER=root_user                           # <- database root user -----------------------------------------------------------------------------> #
+REDIS_ROOT_PASSWORD="root-pass"                     # <- database root password -------------------------------------------------------------------------> #
+REDIS_USER=user_dev                                 # <- database user ----------------------------------------------------------------------------------> #
+REDIS_PASSWORD="pass-dev"                           # <- database password ------------------------------------------------------------------------------> #
 ```
 
 ### Containers Access Modes
 
-- Set the required environment values in `./docker/.env` from `./docker/.env.example` if no GNU Make will be applied.
+- Set the required environment values in `./container/.env` from `./container/.env.example` if no GNU Make will be applied.
 - Set the required configuration files by coping and updating them depending on your project requirements.
-- Container availability by building the container with `docker-composer.yml` in separated configuration layers
+- Container availability by building the container with `docker-compose.yml` in separated configuration layers
     - Stand-alone
         - The container is intended to be published directly and accessed from the host network, typically via `0.0.0.0:<port>`. It does not require a shared Docker network. It is a common setting for local development.
     - Inside a Custom Network
@@ -111,16 +113,16 @@ $ make help
 Usage: $ make [target]
 Targets:
 $ make help                           shows this Makefile help message
-$ make port-check                     shows this project port availability on local machine
-$ make env                            checks if docker .env file exists
-$ make env-set                        sets docker .env file
+$ make hostcheck                      shows this project port availability on local machine
+$ make env-set                        sets container .env file
 $ make info                           shows container information
 $ make ssh                            enters the container shell
 $ make up                             starts and recreates containers if compose config or image changed, runnning in detached mode
 $ make build                          builds and ensures changes in the Dockerfile, build steps, or copied-in files are applied. Not --no-recreate
 $ make network                        starts up into an existing custom network for container-to-container communication, runnning in detached mode
+$ make host-gateway                   starts up for container-to-host communication, runnning in detached mode
 $ make start                          starts the container and put on running from latest configuration
-$ make stop                           stops the running container but data won't be destroyed
+$ make stop                           stops the running container but data will not be destroyed
 $ make restart                        restarts the running container
 $ make clear                          removes container from Docker running containers
 $ make destroy                        delete container image from Docker cache

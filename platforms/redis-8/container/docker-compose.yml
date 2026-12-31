@@ -1,0 +1,23 @@
+services:
+
+  redis:
+    image: ${COMPOSE_IMGK}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_CAAS}
+    environment:
+      REDIS_ROOT_USER: ${REDIS_ROOT_USER}
+      REDIS_ROOT_PASSWORD: ${REDIS_ROOT_PASSWORD}
+      REDIS_USER: ${REDIS_USER}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - .${COMPOSE_DATA}:/data
+    deploy:
+      resources:
+        limits:
+          cpus: ${COMPOSE_CPUS}
+          memory: ${COMPOSE_MEMO}
+    tty: true
+    restart: unless-stopped

@@ -4,12 +4,37 @@
 
 # INFRASTRUCTURE PLATFORMS
 
-[![Generic badge](https://shields.io/badge/version-1.0-blue.svg)](https://shields.io/)
+[![Generic badge](https://shields.io/badge/version-2.0-blue.svg)](https://shields.io/)
 [![Open Source? Yes!](https://badgen.net/badge/Open%20Source%20%3F/Yes%21/blue?icon=github)](./)
 [![MIT license](https://shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+<br><br>
 
 # NGINX PHP 8.5, MONGODB 8+ & REDIS 8+
+
+
+## Included Platforms
+
+- API: [NGINX + PHP 8.5](./platforms/nginx-php-8.5/README.md)
+- Document DB: [MONGODB 8+](./platforms/mongodb-8/README.md)
+- Key-Value Store: [REDIS 8+](./platforms/redis-8/README.md)
+- Mail Sandbox: [MAILHOG 1+](./platforms/mailhog-1/README.md)
+- Message Broker: [RABBITMQ 4+](./platforms/rabbitmq-4/README.md)
+- AI Agent/Assistant: [DEBIAN TRIXIE](./platforms/agent-base/README.md)
 <br>
+
+## Index Of Content
+
+- [Repository Objectives](#repository-objectives)
+- [Orchestration & Platform Specifics](#orchestration)
+- [Platforms Setup](#platforms-setup-and-management)
+- [Containers Networking](#container-networking)
+- [Platforms Startup](#platforms-startup)
+- [Platforms for Projects with AI Support](#platforms-for-projects-with-ai-support)
+- [Use this Platform Repository for your own projects](#platforms-usage-for-projects)
+<br><br>
+
+
+## <a id="repository-objectives"></a>Repository Objectives
 
 This repository serves as a multi-engine containerized infrastructure boilerplate designed to streamline local development and remote services for back-end or front-end applications. It provides a set of pre-configured, loosely coupled platform services optimized to work interchangeably with either Docker or Podman.
 
@@ -17,28 +42,7 @@ It abstracts complex orchestration down to simple automation layers, allowing yo
 
 By decoupling the runtime services, this boilerplate ensures your primary application layer connects seamlessly to its supporting infrastructure components via standard local orchestration.
 
-## Included Platform Services
-
-- API: [NGINX + PHP 8.5](./platforms/nginx-php-8.5/README.md)
-- Document DB: [MONGODB 8+](./platforms/mongodb-8/README.md)
-- Key-Value Store: [REDIS 8+](./platforms/redis-8/README.md)
-- Mail Sandbox: [MAILHOG 1+](./platforms/mailhog-1/README.md)
-- Message Broker: [RABBITMQ 4+](./platforms/rabbitmq-4/README.md)
-<br><br>
-
-
-## Index
-
-- [Repository Objectives](#repository-objectives)
-- [Orchestration & Platform Specifics](#orchestration)
-- [Containers Networking](#container-networking)
-- [Platforms Setup](#platforms-setup)
-- [Platforms Startup](#platforms-startup)
-- [Using this Repository for Custom Project](#platform-usage)
-<br><br>
-
-
-## <a id="repository-objectives"></a>Repositoy Objectives
+The boilerplate in this repository refers to sections of code, text, or configuration files that can be reused in multiple places with little or no modification.
 
 ### Key principles and goals
 
@@ -58,11 +62,31 @@ By leveraging Platform Engineering principles, this project reduces cognitive lo
 
 ### How it works
 
-- Internal Developer Platform (IDP): A dedicated platform built by the platform engineering team that provides a curated set of tools, services, and infrastructure.
+- **Internal Developer Platform (IDP)**: A dedicated platform built by the platform engineering team that provides a curated set of tools, services, and infrastructure.
 
-- Golden Paths: Predefined, optimized workflows and best practices that developers can follow to accomplish common tasks quickly and easily.
+- **Golden Paths**: Predefined, optimized workflows and best practices that developers can follow to accomplish common tasks quickly and easily.
 
-- Treating the platform as a product: Platform engineers treat their IDP like a product, with developers as their customers, to ensure it meets the needs of the organization.
+- **Treating the platform as a product**: Platform engineers treat their IDP like a product, with developers as their customers, to ensure it meets the needs of the organization.
+
+### Key Characteristics
+
+- **Non-business logic**: It does not contain your core application features or unique business rules. It is the background plumbing required to make the program run.
+
+- **Repetitive**: Developers often have to write or copy it over and over for every new project or file.
+
+- **Standardized**: It acts as a starting foundation or project scaffold.
+
+### Core Components
+
+- **Infrastructure Configuration**: Pre-configured setup files for tools like Docker or Podman, handling environment variables and platform stack definitions.
+
+- **Standard Local Stacks**: Boilerplate wrapper code to quickly spin up basic environments (e.g., PHP/MariaDB, Java/OracleDB, Python/PostgreSQL) complete with local mail sandboxes and message brokers.
+
+### Why Is It Used?
+
+- **Saves time**: It lets developers skip repetitive setup and start building unique features faster.
+
+- **Consistency**: Teams use standardized starter templates so every project follows the same architecture and rules.
 
 ### Read more:
 
@@ -104,7 +128,6 @@ By default, local development environments run a minimal stack and do not proces
 <br>
 
 ### Task Automation (GNU Make)
-
 ![GNU](https://shields.io/badge/gnu-%23A42E2B.svg?style=for-the-badge&logo=gnu&logoColor=white)
 
 It is highly recommended to use **GNU Make** on local to manage automated workflows from the root directory. On remote, you most probably choose bash script with or without a instance personalized Makefile.
@@ -112,25 +135,39 @@ It is highly recommended to use **GNU Make** on local to manage automated workfl
 * **Recommended:** Ensure make is installed on your host system to use shortened convenience commands.
 * **Alternative:** If make is unavailable, commands must be executed manually within their respective subdirectories.
 
-### Environment Variables for Automation
+### Ephemeral Environments
+
+The root `.env` file allows developers to leverage customizable variables to isolate parallel development environments on local or remote development and testing machines. These are often referred to as **ephemeral environments** or **feature environments**.
+
+Because these variables represent a unique instance, variant, or feature suffix rather than just a broad environment tier or a static name set directly inside the `docker-compose.yml` file, you can easily spin up and manage different versions of the same project simultaneously.
 
 The automation layer dynamically adapts commands using variables defined in your root `.env` file. These variables control how your environment invokes the runtime engine.
 
 This repository supports local development using either **Docker** or **Podman**. You can configure your preferred container engine in your root `.env` file *(copied from `.env.example`)*: 
 
 ```sh
-# ENGINE DEFINITION (docker or podman)
-CONTAINER_ENGINE=docker                                 # <- must define container engine system ------------------------------------------------------------> #
+# ENGINE DEFINITION (docker or podman) - VARIABLES FOR AUTOMATE CONTAINER SERVICES
+SUDO=sudo                                         # <- user priviledge for running engine commands, left blank if user runs it without sudo -----------> #
+ENGINE=docker                                     # <- must define container engine system ------------------------------------------------------------> #
+ENGINE_COMMAND=$(SUDO) $(ENGINE)                  # <- engine core command generator ------------------------------------------------------------------> #
+ENGINE_COMPOSE=$(SUDO) $(ENGINE) compose          # <- targets "docker compose" / "docker-compose" or "podman compose" --------------------------------> #
 
-# CONTAINER VARIABLES FOR AUTOMATION
-SUDO=sudo                                               # <- user priviledge for running engine commands, left blank if for running without sudo ------------> #
-DOCKER=$(SUDO) $(CONTAINER_ENGINE)                      # <- engine core command generator ------------------------------------------------------------------> #
-DOCKER_COMPOSE=$(SUDO) $(CONTAINER_ENGINE) compose      # <- targets "docker compose" / "docker-compose" or "podman compose" --------------------------------> #
+# CONTAINERS BASE INFORMATION FOR BUILDING WITH docker-compose.yml
+SERVICE_NAME="PLATFORMS CONTAINERS"               # <- this variable will be served for automation terminal outputs -----------------------------------> #
+SERVICE_LEAD=myproj                               # <- lead abbreviation or acronym as part of the related containers naming rule ---------------------> #
+SERVICE_SLUG=dev                                  # <- instance/branch identifier (e.g., dev_a, dev_b) as part of the related containers naming rule --> #
+SERVICE_CNET=$(SERVICE_LEAD)-net-$(SERVICE_SLUG)  # <- network variable for container connections between each other when is required -----------------> #
+SERVICE_HOST=127.0.0.1                            # <- host machine loopback address for isolated networks --------------------------------------------> #
+
+# PLATFORMS...
+## ....
 ```
 
-These abstractions allow the root Makefile to trigger standard shortcuts (e.g., `make up`, `make down`) seamlessly across different setups.
+From the above example, the end result will be that the container will be named as `myproj-api-dev` and the network `myproj-net-dev`. **The advantages of these configurations**, is that you can have running the same project but with different purposes or different projects with the same stack on the same machine.
 
-⚠️ **A Note on Variable Naming:** To preserve backward compatibility with previous releases, this repository retains the use of `DOCKER` and `DOCKER_COMPOSE` as variable names throughout the codebase, scripts, and automation files. Rest assured, if you set `CONTAINER_ENGINE=podman`, these variables will correctly map to your **Podman setup** behind the scenes.
+Also, these abstractions allow the root Makefile to trigger standard shortcuts (e.g., `make [target]-up`, `make [target]-down`) seamlessly across different setups.
+<br><br>
+
 
 ## Multi-Engine Architecture
 
@@ -182,15 +219,37 @@ $ podman machine start
 - [Podman Installation](https://podman.io/docs/installation)
 <br><br>
 
-## <a id="containers-networking"></a>Containers Networking - Access Modes
 
-- If no application is on `./api-rest` directory *(or your custom binded directory name)* once container is up it wont provide a application and therefore NGINX will respond with an error. Copy an start-up example application or create a parking page.
+## <a id="platforms-setup-and-management"></a>Platforms Setup & Management
 
-- Each container have a directory to set the required environment values in `./docker/.env` from `./docker/.env.example` if no GNU Make will be applied.
+Platforms can be setup and managed from root environment variables. To do so, create the root `./.env` file from the [./.env.example](./.env.example) and follow its content's description to configure or adjust the required settings for each platform environment variables *(CPU, RAM, port, networking, container name, etc.)*.
+
+Then, create the root `./Makefile` file from [./resources/automation/local/Makefile](./resources/automation/local/Makefile) if you are using **Linux / macOS / WSL2**, or [./resources/automation/local/Makefile.Windows](./resources/automation/local/Makefile.Windows) if your are using **Windows**.
+
+This is the easiest and most stress-free way to manage all platforms from a single location using short, memorable commands.
+
+Also, there is a [./resources/automation/local/Makefile.child](./resources/automation/local/Makefile.child) file in case you prefer to run commands directly from the local container service repository location.
+
+Each recipe in this root `Makefile` includes its own description. You can run `make help` in the terminal to view them all. This streamlines your workflow by using mnemonic recipe names to manage containers, saving you the effort of remembering and typing long bash commands:
+```bash
+$ make help
+```
+
+⚠️ **Important Setup Requirement:** Core platform components may require independent configuration prior to initialization. Ensure you review the specific setup guidance on each sub-directories platform's `README.md` before starting up the container orchestration layer.
+
+**Remember**: *the `./services/api-rest` and `./services/application` directories name are customizable for binding the container and local machine.*
+
+### Platforms directories
+
+- Each container have a directory to set the required environment values in `./container/.env` from `./container/.env.example` if no GNU Make will be applied.
 
 - Also, each container may need to set the required configuration files by coping and updating them depending on your project requirements.
+<br><br>
 
-- Containers availability by building the container with `docker-composer.yml` in separated configuration layers
+
+## <a id="containers-networking"></a>Containers Networking - Access Modes
+
+- Containers availability by building the container with `docker-compose.yml` in separated configuration layers
     - Stand-alone
         - The container is intended to be published directly and accessed from the host network, typically via `0.0.0.0:<port>`. It does not require a shared Docker network. It is a common setting for local development.
     - Inside a Custom Network
@@ -207,158 +266,176 @@ $ podman machine start
     - Host-gateway controls container-to-host communication.
 <br><br>
 
-## <a id="platforms-setup"></a>Platforms Setup
 
-Create the root `./.env` file from the [./.env.example](./.env.example) and follow its description to configure the platforms required environment variables.
+## <a id="platforms-for-projects-with-ai-support"></a>Platforms for Projects with AI Support
 
-Also create the root `./Makefile` file from [./resources/automation/local/Makefile](./resources/automation/local/Makefile) so it will be easy to manage the platforms from one location in the project.
+### AI Sandbox Architecture
 
-Each recipe from this root `Makefile` has its own action description and can be read to remember on terminal by executing `make help` command to see them all. This streamlines the workflow for managing containers with mnemonic recipe names, avoiding the effort of remembering and typing each bash command line:
-```bash
-$ make help
+This repository uses a containerized environment (Docker/Podman) to run AI agents and assistance frameworks, rather than executing them directly on your local host machine.
+
+### Why Containerize AI Agents/Assistants?
+
+Running AI agents *(Claude, Gemini, Copilot)* inside isolated containers provides major security, operational, and architectural advantages over a raw local installation:
+
+- **Security & Blast Radius Control**: AI agents with code-execution or tool-use capabilities can accidentally run destructive commands, mutate system files, or introduce security vulnerabilities. Containers ensure the agent operates inside a strict sandbox, completely isolated from your host operating system and sensitive local data.
+
+- **Network & Data Isolation**: Outbound connections can be tightly restricted. For example, the ai-claude platform can be routed through a dedicated network interface, while the mail-sandbox prevents the agent from accidentally blasting real emails to your contacts during an automation run.
+
+- **Elimination of "It Works on My Machine"**: AI frameworks *(especially Python-based tools like LangChain, CrewAI, or LlamaIndex)* rely on complex system-level dependencies, specific C-libraries, and strict Python versions. Packaging them inside platforms/ guarantees identical behavior across macOS, Linux, and Windows.
+
+- **State & Memory Disposability**: If an AI agent corrupts its local vector database, overflows its cache, or gets stuck in a recursive loop, you can instantly tear down the container and spin up a clean slate in seconds without leaving junk files on your hard drive.
+
+### Why Decoupling the AI Agents/Assistants Layer?
+
+Instead of mixing AI prompt files, IDE configurations, and security credentials directly inside your application runtime directory, this architecture structurally isolates them.
+
+• **Zero Production Payload Pollution**: Keeping your orchestration or prompt files (like `.cursorrules`, MCP server configs, or onboarding templates) out of `./services/api-rest` ensures that your production builds, CI/CD artifacts, and vendor dependencies stay completely lightweight. Your production environment never pulls in development-only AI assets.
+
+• **Strict Token & Security Boundaries**: AI tools often require custom environment variables or third-party bridge configurations. Isolating these configurations within an independent `*-ai` repository folder prevents secrets from accidentally leaking into your public application codebase or committing local token contexts into production Git histories.
+
+• **Parallel Automation & Execution**: By mapping the `*-ai` directory to a dedicated, independent path inside the container environment, you can run isolated background workers, testing frameworks, or automated linting agents alongside your main API application loop without causing namespace collisions or file-lock issues.
+
+### Agent Repository Structure
+
+```sh
+.
+├── platforms             # Docker/Podman infrastructure & network configurations
+│   ├── agent-base        # Base container boilerplate (explicitly un-ignored in git)
+│   ├── mail-sandbox      # Trapped SMTP server to safely test AI-generated emails
+│   ├── front-end         # Web UI server container
+│   ├── back-end          # Application server container
+│   ├── database          # Relational/NoSQL data storage
+│   └── broker            # Event broker/message queue for agent communication
+├── resources             # Local assets and volume mounts (git-ignored)
+│   ├── automation        # AI task scripts and prompt templates
+│   ├── databases         # Local database persistent volumes
+│   └── docs              # Reference documentation for RAG (Retrieval-Augmented Generation)
+└── services              # Source code repositories
+    ├── api-rest          # Core Back-end API framework
+    ├── api-rest-ai       # Back-end AI services (RAG pipelines, embeddings, LLM orchestration)
+    ├── application       # Core Front-end UI framework
+    └── application-ai    # Front-end UI components tailored for AI interaction (chat-bots, streaming)
 ```
 
-⚠️ **Important Setup Requirement:** Core platform components require independent configuration prior to initialization. Ensure you review the specific setup guidance in each sub-directory's `README.md` before starting up the container orchestration layer.
+💡 **Architectural Flexibility**: By default, this setup orchestrates agents in isolated containers for scalability. However, via the .env and Makefile configuration, you can dynamically adjust your build to bind all back-end/front-end services directly into a single monolithic agent container for lightweight local testing.
 
-Once variables are set, each Docker platform container environment variables can be set by GNU Make recipes placed in the root of this repository:
+### Core Infrastructure Pillars
 
-- Setup the API container
-  ```bash
-  $ make apirest-set
-  ```
-  **Remember**: *the `./api-rest` directory name is custimizable for binding between the container and local machine.*
+1. **Isolated Execution**
+    - Instead of installing heavy runtimes locally, use the configurations inside `./platforms/` to orchestrate your stack. The AI agents connect safely to the database and broker inside a closed virtual network, mimicking production environments exactly.
 
-- Setup the document-oriented NoSQL database container
-  ```bash
-  $ make mongo-set
-  ```
+2. **Guardrailed Testing**
+    - When testing AI-driven automations *(like automated customer support or report delivery)*, all mail traffic is intercepted by mail-sandbox. This guarantees no AI-generated test emails ever leak to real-world clients during development.
 
-- Setup the in-memory data structure store container
-  ```bash
-  $ make redis-set
-  ```
+3. **Separation of Concerns**
+    - The repository explicitly decouples standard business logic from AI experimental code:
+        - `./services/*-ai` suffixes handle non-deterministic LLM operations, vector search, and token management.
+        - Standard directories handle reliable, predictable business data and application rendering.
 
-- Setup the mail service container
-  ```bash
-  $ make mailer-set
-  ```
+### Why this Architecture is an Improvement
 
-- Setup the message broker service container
-  ```bash
-  $ make broker-set
-  ```
-<br>
+Transitioning from scattered application directories to a unified `./services/` workspace scales your environment beautifully. Introducing explicit `*-ai` specialized directories provides a forward-thinking setup for modern Platform Engineering, optimizing context boundaries for automated tooling.
 
-## <a id="platforms-startup"></a>Platforms Startup
+• **Cleaner Namespace (Logical Grouping)**: Moving services like `./services/api-rest` under a unified workspace declutters the root directory. It cleanly isolates core business logic from underlying infrastructure configuration (`/platforms`, `/resources`).
 
-- Create and startup the API container
-  ```bash
-  $ make apirest-create
-  ```
-  You can test the container by visiting localhost + assigned port
-<br>
+• **Context Isolation for AI Tools**: Storing prompt templates, agent configurations, context maps, or synthetic testing data inside dedicated `*-ai` folders prevents cluttering the main application codebases. Modern AI coding agents work best when given scoped context; this layout strictly enforces that operational boundary.
 
-- Create and startup the document-oriented NoSQL database container
-  ```bash
-  $ make mongo-create
-  ```
-<br>
+• **Safer Git/Detached Repo Tracking**: If you use the Git Detached Repository approach for your application services, keeping those external repositories isolated inside `./services/` prevents main-repo tracking pollution even more reliably.
 
-- Create and startup the in-memory data structure store container
-  ```bash
-  $ make redis-create
-  ```
-<br>
+### What goes inside the `/services/*-ai` directories?
 
-- Create and startup the mail service container
-  ```bash
-  $ make mailer-create
-  ```
-<br>
+To maximize the value of this boilerplate, populate the `./services/api-rest-ai/` and `./services/application-ai/` directories with standardized developer-agent configurations:
 
-- Create and startup the message broker service container
-  ```bash
-  $ make broker-create
-  ```
-<br>
+- **`.cursorrules`, `copilot-instructions.md` or `CLAUDE.md`**: Pre-baked instructions telling AI agents exactly how to format code, write tests, or use your specific architecture guidelines.
+    - Alternatively, if you want to include the universal cross-tool standard that Claude Code also supports, you can mention AGENTS.md
 
-Remember to use `make help` command to see all available receipes, so you can execute multiple recipes at once as the following example:
-```bash
-$ yes | make apirest-destroy mongo-destroy redis-destroy mailer-destroy broker-destroy
-```
+- **`prompts/`**: Shared prompt templates for common onboarding tasks (e.g., how to add a new database migration, how to create a new API endpoint).
 
-Execute the Docker ps command to see the containers that are up and running.
-```bash
-$ sudo docker ps
-```
-
-If someone has failed, from the list you can see the the container logs to review the possible issue with it. E.g.:
-```bash
-$ make apirest-info # displays container information
-
-$ sudo docker logs [container-name]
-```
+- **`mcp-configs/`**: Configuration schemas if you use Model Context Protocol (MCP) servers to bridge your IDE with external developer tools.
 <br><br>
 
-## <a id="platform-usage"></a>Use this Platform Repository for your own projects
+
+## <a id="platforms-usage-for-projects"></a>Use this Platform Repository for your own projects
 
 Repository directories structure overview
 ```sh
 .
-├── api-rest                    # detached repository
-│   ├── src
-│   ├── .env
-│   ├── vendor
-│   └── ...etc
-│
-├── platforms                   # remote infrastructure platforms
-│   ├── nginx-php-8.5
-│   │   ├── docker
+├── platforms/                              # infrastructure platforms
+│   ├── agent-base/
+│   │   ├── container/
 │   │   │   ├── config
 │   │   │   ├── .env
 │   │   │   ├── docker-compose.yml
 │   │   │   └── Dockerfile
 │   │   └── Makefile
 │   │
-│   ├── mongodb-8
-│   │   ├── docker
+│   ├── nginx-php-8.5/
+│   │   ├── container/
+│   │   │   ├── config
+│   │   │   ├── .env
+│   │   │   ├── docker-compose.yml
+│   │   │   └── Dockerfile
+│   │   └── Makefile
+│   │
+│   ├── mongodb-8/
+│   │   ├── container/
 │   │   │   ├── .env
 │   │   │   ├── docker-compose.yml
 │   │   │   └── ...etc
 │   │   └── Makefile
 │   │
-│   ├── redis-8
-│   │   ├── docker
+│   ├── redis-8/
+│   │   ├── container/
 │   │   │   ├── .env
 │   │   │   ├── docker-compose.yml
 │   │   │   └── ...etc
 │   │   └── Makefile
 │   │
-│   ├── mailhog-1.0
-│   │   ├── docker
+│   ├── mailhog-1.0/
+│   │   ├── container/
 │   │   │   ├── .env
 │   │   │   ├── docker-compose.yml
 │   │   │   └── ...etc
 │   │   └── Makefile
 │   │
-│   └── rabbitmq-4.2
-│       ├── docker
+│   └── rabbitmq-4.2/
+│       ├── container/
 │       │   ├── .env
 │       │   ├── docker-compose.yml
 │       │   └── ...etc
 │       └── Makefile
 │
-├── resources                   # orientative documentation
-│   ├── automation
-│   │   ├── local
-│   │   │   ├── Makefile        # root ./
-│   │   │   └── Makefile.child  # this goes inside ./api-rest
-│   │   └── remote
-│   ├── databases
+├── resources
+│   ├── automation/
+│   │   ├── local/
+│   │   │   ├── Makefile.child              # this goes inside ./services/[service-directory]
+│   │   │   ├── Makefile                    # this is the main makefile for unix like systems that goes in the root of this repository
+│   │   │   └── Makefile.Windows            # this is the main makefile windows systems that goes in the root of this repository
+│   │   └── remote/                         # this directory is intended for store remote instance makefile, bash scripts, etc.
+│   │       └── ...
+│   ├── databases/                          # database init or backup scheme
 │   │   ├── example-init.sql
 │   │   └── example-backup.sql
-│   └── docs
+│   └── docs/                               # orientative documentation
 │       └── ...
+│
+├── services/                               # active services respositories
+│   ├── api-rest/
+│   │   ├── src/
+│   │   ├── .env
+│   │   ├── vendor/
+│   │   └── etc...
+│   └── api-rest-ai/                        # AI Agent assistance specialized directory
+│       ├── .cursorrules                    # System instructions for Cursor IDE
+│       ├── .github/
+│       │   └── copilot-instructions.md     # System instructions for GitHub Copilot
+│       ├── mcp-configs/                    # Model Context Protocol schemas
+│       │   ├── postgres-mcp.json           # Bridge to inspect database schemas directly
+│       │   └── filesystem-mcp.json         # Scope rules for directory restrictions
+│       └── prompts/                        # Shared templates for onboarding tasks
+│           ├── 01-add-api-endpoint.md
+│           ├── 02-db-migration.md
+│           └── 03-generate-unit-test.md
 │
 ├── .env
 ├── Makefile
@@ -366,77 +443,72 @@ Repository directories structure overview
 ```
 <br>
 
-Set up platforms
-- Copy `.env.example` to `.env` and adjust settings (rest api port, database port, mail service port, container RAM usage, etc.)
-<br>
+### Managing the services directories by Submodule vs Detached Repository
 
-### Managing the `./api-rest` directory: Submodule vs Detached Repository
+To reuse any of the `./services` directory to install your desired repository inside, there are two alternatives for managing both the platform and your repository independently. Here’s a step-by-step guide for using this Platform repository along with your own REST API repository:
 
-To remove the `./api-rest` the default installation content and install your desired repository inside it, there are two alternatives for managing both the platform and apirest repositories independently:
+- E.g., remove the existing `./services/api-rest` directory contents from local and from git cache.
 
-Here’s a step-by-step guide for using this Platform repository along with your own REST API repository:
+- Install your desired repository inside `./services/api-rest`.
 
-- Remove the existing `./api-rest` directory contents from local and from git cache
-- Install your desired repository inside `./api-rest`
-- Choose between Git submodule and detached repository approaches
+- Choose between Git submodule and detached repository approaches:
 
-#### 1. **GIT Detached Repository (Recommended)**
+#### 1. GIT Detached Repository *(Recommended)*
 
 > Git commands can be executed **whether from inside the container or on the local machine**.
 
-- Remove `./api-rest` from local and git cache:
+- Remove `./services/api-rest` from local and git cache:
   ```bash
-  $ git rm -r --cached -- "api-rest/*" ":(exclude)api-rest/.gitkeep"
+  $ git rm -r --cached -- "services/api-rest/*" ":(exclude)services/api-rest/.gitkeep"
   $ git clean -fd
   $ git reset --hard
-  $ git commit -m "maint: api-rest directory and its default installation removed"
+  $ git commit -m "maint: service api-rest directory and its default installation removed"
   ```
 
 - Clone the desired repository as a detached repository:
   ```bash
-  $ git clone git@[vcs]:[account]/[repository].git ./api-rest
+  $ git clone git@[vcs]:[account]/[repository].git ./services/api-rest
   ```
 
-- The `./api-rest` directory is now an **independent repository**, not tracked as a submodule in your main repo. You can use `git` commands freely inside `./api-rest` directory from anywhere.
+- The .`services/api-rest` directory is now an **independent repository**, not tracked as a submodule in your main repo. From now on, you will be able to use git commands freely inside the .`services/api-rest` directory.
 <br>
 
-#### 2. **GIT Sub-module**
+#### 2. GIT Sub-module
 
 > Git commands can be executed **only from inside the container**.
 
-- Remove `./api-rest` content from local and git cache:
+- Remove `./services/api-rest` from local and git cache:
   ```bash
-  $ rm -rfv ./api-rest/* ./api-rest/.[!.]*$
+  $ rm -rfv ./services/api-rest/* ./services/api-rest/.[!.]*$
   $ git rm -r --cached apirest
   $ git commit -m "maint: apirest directory and its default installation removed"
   ```
 
 - Add the desired repository as a submodule:
   ```bash
-  $ git submodule add git@[vcs]:[account]/[repository].git ./api-rest
+  $ git submodule add git@[vcs]:[account]/[repository].git ./services/api-rest
   $ git commit -m "maint: apirest as a git submodule added"
   ```
 
 - To update submodule contents:
   ```bash
-  $ cd ./api-rest
+  $ cd ./services/api-rest
   $ git pull origin main  # or desired branch
   ```
 
-- To initialize/update submodules after `git clone`:
+- To initialize or update submodules after `git clone`:
   ```bash
   $ git submodule update --init --recursive
   ```
 
-#### **Summary Table**
+#### Summary Table
 
-| Approach         | Repo independence | Where to run git commands | Use case                        |
-|------------------|------------------|--------------------------|----------------------------------|
-| Submodule        | Tracked by main  | Inside container         | Main repo controls webapp version|
-| Detached (rec.)  | Fully independent| Local or container       | Maximum flexibility              |
+| Approach         | Repo independence | Where to run git commands | Use case                         |
+|------------------|-------------------|---------------------------|----------------------------------|
+| Submodule        | Tracked by main   | Inside container          | Main repo controls webapp version|
+| Detached (rec.)  | Fully independent | Local or container        | Maximum flexibility              |
 
-> **Note**: After new project cloned inside `./api-rest`, consider adding `./api-rest/.gitkeep` in it to prevent accidental tracking *(especially for detached repository)*.
-<br><br>
+> **Note**: After new project cloned inside `./services/api-rest`, consider adding `./services/api-rest/.gitkeep` in it to prevent accidental tracking *(especially for detached repository)*.
 
 <br>
 
@@ -450,6 +522,7 @@ Contributions are very welcome! Please open issues or submit PRs for improvement
 4. Push to the branch (`git push origin feature/YourFeature`)
 5. Create a new Pull Request
 <br><br>
+
 
 ## License
 

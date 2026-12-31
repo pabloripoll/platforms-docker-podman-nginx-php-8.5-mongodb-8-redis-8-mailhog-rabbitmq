@@ -39,18 +39,26 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Platforms
+/platforms/agent-*
+!platforms/agent-base
+
 # Project
 /Makefile
 /resources/automation/remote/*
 !/resources/automation/remote/.gitkeep
 /resources/databases/*
 !/resources/databases/.gitkeep
-/api-grpc/*
-!/api-grpc/.gitkeep
-/api-rest/*
-!/api-rest/.gitkeep
-/application/*
-!/application/.gitkeep
+/services/api-*/*
+!/services/api-*/.gitkeep
+/services/app-*/*
+!/services/app-*/.gitkeep
+/services/website/*
+!/services/website/.gitkeep
+/services/application/*
+!/services/application/.gitkeep
+/services/*-ai/*
+!/services/*-ai/.gitkeep
 
 # Developer's vault
 /vault

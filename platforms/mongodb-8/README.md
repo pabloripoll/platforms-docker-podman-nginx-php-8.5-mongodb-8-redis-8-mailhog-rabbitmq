@@ -64,9 +64,9 @@ Best For            Highly structured data with strict relationships    Unstruct
 
 ## <a id="configuration"></a>Service Configuration
 
-There is a `./Makefile` to manege Docker container/s from outside `./docker` directory. Inside `./docker` there are the required scripts to build the platform service.
+There is a `./Makefile` to manege Docker container/s from outside `./container` directory. Inside `./container` there are the required scripts to build the platform service.
 
-This service platform is also developed to be managed by a parent `Makefile` by its own `./../../.env` that feeds this `./docker/.env` and others for the infrastructure platforms. Repository directories structure overview:
+This service platform is also developed to be managed by a parent `Makefile` by its own `./../../.env` that feeds this `./container/.env` and others for the infrastructure platforms. Repository directories structure overview:
 ```sh
 .
 ├── platforms                   # infrastructure platforms
@@ -83,33 +83,33 @@ This service platform is also developed to be managed by a parent `Makefile` by 
 .
 ```
 
-If no GNU Make is in used, create a copy from the example `./docker/.env.example` into `./docker/.env`.
+If no GNU Make is in used, create a copy from the example `./container/.env.example` into `./container/.env`.
 
-Required environment variables from `./docker/.env.example` for Docker Compose:
+Required environment variables from `./container/.env.example` for Docker Compose:
 ```bash
-COMPOSE_LEAD="myproj"                           # <- lead abbreviation or acronym as part of related containers naming rule -------------------------> #
-COMPOSE_CNET="mp-dev"                           # <- useful for networking to connect between containers --------------------------------------------> #
-COMPOSE_IMGK="alpine-3.22-mongodb-8.22"         # <- main container property for pulling and caching image into docker ------------------------------> #
-COMPOSE_NAME="mp-mongodb-dev"                   # <- container name to build the service - it is important to set the environment in this variable --> #
-COMPOSE_DATA="../data"                          # <- platform broker data storage in local ----------------------------------------------------------> #
-COMPOSE_HOST=127.0.0.1                          # <- machine hostname referrer - not necessary for this project -------------------------------------> #
-COMPOSE_CPUS=2.00                               # <- container's maximum CPUs usage to apply by docker-compose - leave it empty for full usage ------> #
-COMPOSE_MEM=512M                                # <- container's maximum RAM usage to apply by docker-compose ---------------------------------------> #
-COMPOSE_SWAP=1G                                 # <- container's RAM swap space in storage executed by automation command ---------------------------> #
-COMPOSE_PORT=7711                               # <- local machine port opened for container service ------------------------------------------------> #
-COMPOSE_APP_IMGK="mongo-express"                # <- container property for the database client for pulling and caching image into docker -----------> #
-COMPOSE_APP_PORT=7712                           # <- database client port ---------------------------------------------------------------------------> #
-MONGO_INITDB_DATABASE=dev_local                 # <- database name ----------------------------------------------------------------------------------> #
-MONGO_INITDB_ROOT_USERNAME=devuser              # <- database root user -----------------------------------------------------------------------------> #
-MONGO_INITDB_ROOT_PASSWORD="devpass"            # <- database root password -------------------------------------------------------------------------> #
-COMPOSE_APP_IMGK="mongo-express"                # <- container property for the database client for pulling and caching image into docker -----------> #
-COMPOSE_APP_CPUS=1.00                           # <- client's container maximum CPUs usage to apply by docker-compose - empty for full usage --------> #
-COMPOSE_APP_MEMO=128M                           # <- client's container maximum RAM usage to apply by docker-compose --------------------------------> #
-COMPOSE_APP_SWAP=256M                           # <- client's container RAM swap space in storage executed by automation command --------------------> #
-COMPOSE_APP_PORT=7712                           # <- local machine port opened for client's container service client --------------------------------> #
-MONGODB_EXPRESS_USERNAME=admuser                # <- database client first user account -------------------------------------------------------------> #
-MONGODB_EXPRESS_PASSWORD="admpass"              # <- database client first user password ------------------------------------------------------------> #
-COMPOSE_IGNORE_ORPHANS=true                     # <- ignore docker warnings messages when client is in used -----------------------------------------> #
+COMPOSE_LEAD=myproj                                 # <- lead abbreviation or acronym as part of related containers naming rule -------------------------> #
+COMPOSE_SLUG=dev                                    # <- instance/branch identifier (e.g., dev_a, dev_b) as part of the related containers naming rule --> #
+COMPOSE_CNET=$(COMPOSE_LEAD)-net-$(COMPOSE_SLUG)    # <- useful for networking to connect between containers --------------------------------------------> #
+COMPOSE_IMGK=alpine-3.22-mongodb-8.22               # <- main container property for pulling and caching image into docker ------------------------------> #
+COMPOSE_NAME=$(COMPOSE_LEAD)-mongo-$(COMPOSE_SLUG)  # <- container name to build the service - it is important to set the environment in this variable --> #
+COMPOSE_DATA="./data"                               # <- container persistant data on local machine -----------------------------------------------------> #
+COMPOSE_LOGS="./logs"                               # <- container logs binding in local machine --------------------------------------------------------> #
+COMPOSE_HOST=127.0.0.1                              # <- machine hostname referrer - not necessary for this project -------------------------------------> #
+COMPOSE_CPUS=2.00                                   # <- container's maximum CPUs usage to apply by docker-compose - leave it empty for full usage ------> #
+COMPOSE_MEM=512M                                    # <- container's maximum RAM usage to apply by docker-compose ---------------------------------------> #
+COMPOSE_SWAP=1G                                     # <- container's RAM swap space in storage executed by automation command ---------------------------> #
+COMPOSE_PORT=7711                                   # <- local machine port opened for container service ------------------------------------------------> #
+MONGO_INITDB_DATABASE=local_$(COMPOSE_SLUG)         # <- database name ----------------------------------------------------------------------------------> #
+MONGO_INITDB_ROOT_USERNAME=user_$(COMPOSE_SLUG)     # <- database root user -----------------------------------------------------------------------------> #
+MONGO_INITDB_ROOT_PASSWORD="password-dev"           # <- database root password -------------------------------------------------------------------------> #
+COMPOSE_CLIENT_IMGK=mongo-express                   # <- container property for the database client for pulling and caching image into docker -----------> #
+COMPOSE_CLIENT_CPUS=1.00                            # <- client's container maximum CPUs usage to apply by docker-compose - empty for full usage --------> #
+COMPOSE_CLIENT_MEMO=128M                            # <- client's container maximum RAM usage to apply by docker-compose --------------------------------> #
+COMPOSE_CLIENT_SWAP=256M                            # <- client's container RAM swap space in storage executed by automation command --------------------> #
+COMPOSE_CLIENT_PORT=7712                            # <- local machine port opened for client's container service client --------------------------------> #
+MONGODB_EXPRESS_USERNAME=admin.user                 # <- database client first user account -------------------------------------------------------------> #
+MONGODB_EXPRESS_PASSWORD="admin-password"           # <- database client first user password ------------------------------------------------------------> #
+COMPOSE_IGNORE_ORPHANS=true                         # <- ignore docker warnings messages when client is in used -----------------------------------------> #
 ```
 
 * **Ignore Orphans**:<br>
@@ -117,9 +117,9 @@ This Mongo DB platform has been developed for optionally using it with a databas
 
 ### Containers Access Modes
 
-- Set the required environment values in `./docker/.env` from `./docker/.env.example` if no GNU Make will be applied.
+- Set the required environment values in `./container/.env` from `./container/.env.example` if no GNU Make will be applied.
 - Set the required configuration files by coping and updating them depending on your project requirements.
-- Container availability by building the container with `docker-composer.yml` in separated configuration layers
+- Container availability by building the container with `docker-compose.yml` in separated configuration layers
     - Stand-alone
         - The container is intended to be published directly and accessed from the host network, typically via `0.0.0.0:<port>`. It does not require a shared Docker network. It is a common setting for local development.
     - Inside a Custom Network
@@ -147,9 +147,8 @@ $ make help                           shows this Makefile help message
 # -------------------------------------------------------------------------------------------------
 #  Environment for Mongo DB and Mongo DB Client
 # -------------------------------------------------------------------------------------------------
-$ make ports-check                    shows this project port availability on local machine
-$ make env                            checks if docker .env file exists
-$ make env-set                        sets docker .env file
+$ make hostcheck                      shows this project port availability on local machine
+$ make env-set                        sets container .env file
 # -------------------------------------------------------------------------------------------------
 #  Mongo DB Container
 # -------------------------------------------------------------------------------------------------
